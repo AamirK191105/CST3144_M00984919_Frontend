@@ -76,21 +76,7 @@
         </div>
 
         <div
-          v-for="product in sortBy === 'location'
-            ? (sortOrder === 'ascending'
-              ? locationSortedProducts
-              : descendingLocationSortedProducts)
-            : sortBy === 'name'
-              ? (sortOrder === 'ascending'
-                ? nameSortedProducts
-                : descendingNameSortedProducts)
-              : sortBy === 'spaces'
-                ? (sortOrder === 'ascending'
-                  ? spacesSortedProducts
-                  : descendingSpacesSortedProducts)
-                : sortOrder === 'ascending'
-                  ? sortedProducts
-                  : descendingSortedProducts"
+          v-for="product in displayedProducts"
           :key="product.id"
           class="product-card"
         >
@@ -183,10 +169,44 @@
           <p v-if="cartItemCount === 0">Your cart is empty.</p>
 
           <div v-else>
-            <ul>
-              <li v-for="(id, index) in cart" :key="index">
-                {{ getProduct(id).subject }} - £{{ (getProduct(id).price /
-                100).toFixed(2) }} ({{ getProduct(id).location }})
+            <div class="cart-products">
+              <article
+                v-for="(product, index) in cartProducts"
+                :key="product.id + '-' + index"
+                class="product-card"
+              >
+                <figure>
+                  <i
+                    class="fa-solid"
+                    :class="{
+                    'fa-palette': product.id === 1001,
+                    'fa-scissors': product.id === 1002,
+                    'fa-seedling': product.id === 1003,
+                    'fa-hammer': product.id === 1004,
+                    'fa-camera': product.id === 1005,
+                    'fa-cake-candles': product.id === 1006,
+                    'fa-train': product.id === 1007,
+                    'fa-shapes': product.id === 1008,
+                    'fa-music': product.id === 1009,
+                    'fa-binoculars': product.id === 1010
+                  }"
+                    style="font-size: 3.5rem"
+                    aria-hidden="true"
+                  ></i>
+                </figure>
+
+                <h2>{{ product.subject }}</h2>
+                <p v-html="product.description"></p>
+
+                <p>
+                  <strong>Location:</strong>
+                  {{ product.location }}
+                </p>
+
+                <p>
+                  <strong>Price:</strong>
+                  £{{ (product.price / 100).toFixed(2) }}
+                </p>
 
                 <button
                   type="button"
@@ -195,8 +215,8 @@
                 >
                   Remove
                 </button>
-              </li>
-            </ul>
+              </article>
+            </div>
 
             <p>
               <strong>Total:</strong>
@@ -349,58 +369,40 @@
         },
 
         computed: {
-          // Sort a COPY of the array from lowest to highest price.
+          // Sort a COPY of the array using the selected field and direction.
           // This preserves the original products array.
-          sortedProducts() {
-            return this.products.slice().sort((a, b) => a.price - b.price);
-          },
+          displayedProducts() {
+            const sortedProducts = this.products.slice();
 
-          descendingSortedProducts() {
-            return this.products.slice().sort((a, b) => b.price - a.price);
-          },
+            sortedProducts.sort((a, b) => {
+              let result;
 
-          locationSortedProducts() {
-            return this.products.slice().sort((a, b) => {
-              if (a.location < b.location) return -1;
-              if (a.location > b.location) return 1;
-              return 0;
+              if (this.sortBy === "price") {
+                result = a.price - b.price;
+              } else if (this.sortBy === "location") {
+                result = a.location.localeCompare(b.location);
+              } else if (this.sortBy === "name") {
+                result = a.subject.localeCompare(b.subject);
+              } else {
+                result = a.space - b.space;
+              }
+
+              if (this.sortOrder === "descending") {
+                return -result;
+              }
+
+              return result;
             });
-          },
 
-          descendingLocationSortedProducts() {
-            return this.products.slice().sort((a, b) => {
-              if (a.location < b.location) return 1;
-              if (a.location > b.location) return -1;
-              return 0;
-            });
-          },
-
-          nameSortedProducts() {
-            return this.products.slice().sort((a, b) => {
-              if (a.subject < b.subject) return -1;
-              if (a.subject > b.subject) return 1;
-              return 0;
-            });
-          },
-
-          descendingNameSortedProducts() {
-            return this.products.slice().sort((a, b) => {
-              if (a.subject < b.subject) return 1;
-              if (a.subject > b.subject) return -1;
-              return 0;
-            });
-          },
-
-          spacesSortedProducts() {
-            return this.products.slice().sort((a, b) => a.space - b.space);
-          },
-
-          descendingSpacesSortedProducts() {
-            return this.products.slice().sort((a, b) => b.space - a.space);
+            return sortedProducts;
           },
 
           cartItemCount() {
             return this.cart.length;
+          },
+
+          cartProducts() {
+            return this.cart.map((id) => this.getProduct(id));
           },
 
           cartTotal() {
