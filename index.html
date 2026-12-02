@@ -415,7 +415,30 @@
           },
         },
 
+        created() {
+          this.fetchLessons();
+        },
+
         methods: {
+          async fetchLessons() {
+            try {
+              const response = await fetch(`${API_BASE}/lessons`);
+              const lessons = await response.json();
+
+              this.products = lessons.map((lesson) => ({
+                id: lesson._id,
+                subject: lesson.topic,
+                price: lesson.price,
+                location: lesson.location,
+                space: lesson.space,
+                description: lesson.description || "",
+                rating: lesson.rating || 0,
+                image: lesson.image || "",
+              }));
+            } catch (err) {
+              console.error("Failed to load lessons:", err);
+            }
+          },
           cartCount(id) {
             return this.cart.filter((itemId) => itemId === id).length;
           },
@@ -467,14 +490,12 @@
             const phonePattern = /^[0-9]+$/;
 
             if (!namePattern.test(this.order.firstName)) {
-              this.validationError =
-                "First name must contain letters only.";
+              this.validationError = "First name must contain letters only.";
               return;
             }
 
             if (!namePattern.test(this.order.lastName)) {
-              this.validationError =
-                "Last name must contain letters only.";
+              this.validationError = "Last name must contain letters only.";
               return;
             }
 
