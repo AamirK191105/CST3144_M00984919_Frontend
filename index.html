@@ -86,18 +86,7 @@
           <figure>
             <i
               class="fa-solid"
-              :class="{
-              'fa-palette': product.subject === 'Watercolour Painting Set',
-              'fa-scissors': product.subject === 'Beginner Knitting Kit',
-              'fa-seedling': product.subject === 'Garden Seed Collection',
-              'fa-hammer': product.subject === 'Woodcarving Starter Tools',
-              'fa-camera': product.subject === 'Photography Tripod',
-              'fa-cake-candles': product.subject === 'Baking Decoration Kit',
-              'fa-train': product.subject === 'Model Railway Starter Set',
-              'fa-shapes': product.subject === 'Ceramic Pottery Clay',
-              'fa-music': product.subject === 'Acoustic Guitar Strings',
-              'fa-binoculars': product.subject === 'Birdwatching Field Guide'
-            }"
+              :class="getIconClass(product)"
               style="font-size: 3.5rem"
               aria-hidden="true"
             ></i>
@@ -180,18 +169,7 @@
                 <figure>
                   <i
                     class="fa-solid"
-                    :class="{
-                    'fa-palette': product.id === 1001,
-                    'fa-scissors': product.id === 1002,
-                    'fa-seedling': product.id === 1003,
-                    'fa-hammer': product.id === 1004,
-                    'fa-camera': product.id === 1005,
-                    'fa-cake-candles': product.id === 1006,
-                    'fa-train': product.id === 1007,
-                    'fa-shapes': product.id === 1008,
-                    'fa-music': product.id === 1009,
-                    'fa-binoculars': product.id === 1010
-                  }"
+                    :class="getIconClass(product)"
                     style="font-size: 3.5rem"
                     aria-hidden="true"
                   ></i>
@@ -253,21 +231,6 @@
           </p>
 
           <p>
-            <label for="address"><strong>Address:</strong></label>
-            <input id="address" v-model.trim="order.address" required />
-          </p>
-
-          <p>
-            <label for="city"><strong>Area:</strong></label>
-            <input id="city" v-model.trim="order.city" required />
-          </p>
-
-          <p>
-            <label for="postalCode"><strong>Post Code:</strong></label>
-            <input id="postalCode" v-model.trim="order.postalCode" required />
-          </p>
-
-          <p>
             <label for="county"><strong>County:</strong></label>
 
             <select id="county" v-model="order.county" required>
@@ -310,9 +273,6 @@
             <p>First name: {{ order.firstName }}</p>
             <p>Last name: {{ order.lastName }}</p>
             <p>Phone: {{ order.phone }}</p>
-            <p>Address: {{ order.address }}</p>
-            <p>Area: {{ order.city }}</p>
-            <p>Post Code: {{ order.postalCode }}</p>
             <p>County: {{ counties[order.county] || "Not selected" }}</p>
             <p>Is this a gift? {{ order.gift ? "Yes" : "No" }}</p>
             <p>Delivery Method: {{ order.deliveryMethod }}</p>
@@ -323,7 +283,10 @@
           </p>
 
           <div id="order_button" style="margin-top: 1rem">
-            <button type="submit" :disabled="cartItemCount === 0">
+            <button
+              type="submit"
+              :disabled="cartItemCount === 0 || !nameValid(order.firstName) || !nameValid(order.lastName) || !phoneValid()"
+            >
               Place Order
             </button>
           </div>
@@ -360,9 +323,6 @@
             firstName: "",
             lastName: "",
             phone: "",
-            address: "",
-            city: "",
-            postalCode: "",
             county: "",
             gift: false,
             deliveryMethod: "home",
@@ -439,6 +399,30 @@
               console.error("Failed to load lessons:", err);
             }
           },
+          getIconClass(product) {
+            const icons = {
+              "Watercolour Painting Set": "fa-palette",
+              "Beginner Knitting Kit": "fa-scissors",
+              "Garden Seed Collection": "fa-seedling",
+              "Woodcarving Starter Tools": "fa-hammer",
+              "Photography Tripod": "fa-camera",
+              "Baking Decoration Kit": "fa-cake-candles",
+              "Model Railway Starter Set": "fa-train",
+              "Ceramic Pottery Clay": "fa-shapes",
+              "Acoustic Guitar Strings": "fa-music",
+              "Birdwatching Field Guide": "fa-binoculars",
+            };
+            return icons[product.subject] || "";
+          },
+          nameValid(name) {
+            const namePattern = /^[A-Za-z][A-Za-z' -]*$/;
+            return namePattern.test(name);
+          },
+
+          phoneValid() {
+            const phonePattern = /^[0-9]+$/;
+            return phonePattern.test(this.order.phone);
+          },
           cartCount(id) {
             return this.cart.filter((itemId) => itemId === id).length;
           },
@@ -480,32 +464,75 @@
             this.showProduct = !this.showProduct;
           },
 
-          submitForm() {
+          async submitForm() {
             if (this.cartItemCount === 0) {
               alert("Your cart is empty.");
               return;
             }
 
-            const namePattern = /^[A-Za-z][A-Za-z' -]*$/;
-            const phonePattern = /^[0-9]+$/;
-
-            if (!namePattern.test(this.order.firstName)) {
+            if (!this.nameValid(this.order.firstName)) {
               this.validationError = "First name must contain letters only.";
               return;
             }
 
-            if (!namePattern.test(this.order.lastName)) {
+            if (!this.nameValid(this.order.lastName)) {
               this.validationError = "Last name must contain letters only.";
               return;
             }
 
-            if (!phonePattern.test(this.order.phone)) {
+            if (!this.phoneValid()) {
               this.validationError = "Phone must contain numbers only.";
               return;
             }
 
             this.validationError = "";
-            alert("Order placed successfully!");
+
+            const orderData = {
+              name: this.order.firstName + " " + this.order.lastName,
+              phone: this.order.phone,
+              lessonIds: this.cart,
+              numberOfSpace: this.cart.length,
+              county: this.order.county,
+              gift: this.order.gift,
+              deliveryMethod: this.order.deliveryMethod,
+            };
+
+            try {
+              const orderResponse = await fetch(`${API_BASE}/orders`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(orderData),
+              });
+
+              if (!orderResponse.ok) {
+                throw new Error("Failed to save order");
+              }
+
+              const lessonCounts = {};
+              this.cart.forEach((id) => {
+                lessonCounts[id] = (lessonCounts[id] || 0) + 1;
+              });
+
+              for (const [lessonId, quantity] of Object.entries(lessonCounts)) {
+                const product = this.products.find((p) => p.id === lessonId);
+                if (product) {
+                  const newSpace = product.space - quantity;
+                  await fetch(`${API_BASE}/lessons/${lessonId}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ space: newSpace }),
+                  });
+                }
+              }
+
+              await this.fetchLessons();
+              alert("Order placed successfully!");
+              this.cart = [];
+              this.showProduct = true;
+            } catch (err) {
+              console.error(err);
+              this.validationError = "Failed to place order. Please try again.";
+            }
           },
         },
       });
